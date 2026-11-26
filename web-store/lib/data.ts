@@ -29,6 +29,10 @@ const homeFeedCache = swrCache(
 
 export const getHome = cache((world?: string | null) => homeFeedCache(world ?? ""));
 
+/** صفحة العروض: أقسام «منشئ صفحة العروض» (pageKey OFFERS) — نفس ما يعرضه التطبيق، بنفس كاش الرئيسية. */
+const offersFeedCache = swrCache(async () => slimHomeFeed(await serverGet<HomeFeed>("/offers", { revalidate: 0 })), { ttlMs: 60_000, maxStaleMs: 600_000 });
+export const getOffersFeed = cache(() => offersFeedCache("offers"));
+
 export const getCategories = cache(() => serverTry<Category[]>("/categories", { revalidate: 300 }).then((c) => c ?? []));
 export const getBrands = cache(() => serverTry<Brand[]>("/brands?all=1", { revalidate: 300 }).then((b) => b ?? []));
 
