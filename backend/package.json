@@ -31,6 +31,7 @@
     "test:order-reservations": "npx tsx src/modules/sync/order-reservations.spec.ts",
     "test:fulfillment-db": "npx tsx src/modules/fulfillment/fulfillment-db.spec.ts",
     "test:courier-rules": "npx tsx src/modules/delivery/courier-rules.spec.ts",
+    "test:order-templates": "npx tsx src/modules/notifications/order-templates.spec.ts",
     "test:delivery-db": "npx tsx src/modules/delivery/delivery-db.spec.ts"
   },
   "prisma": {

@@ -9,6 +9,18 @@ export type PushPayload = {
   body: string;
   imageUrl?: string | null;
   data: Record<string, string>;
+  /** مدة بقاء الإشعار عند Google إن كان الهاتف مطفأً (ثوانٍ). */
+  ttlSeconds?: number;
+};
+
+/** نتيجة كل توكن على حدة — تُحفظ في NotificationDelivery. */
+export type TokenResult = {
+  token: string;
+  ok: boolean;
+  /** التوكن لم يعد صالحاً — يُعطَّل الجهاز. */
+  invalid: boolean;
+  code?: string;
+  message?: string;
 };
 
 export type PushSendResult = {
@@ -16,14 +28,36 @@ export type PushSendResult = {
   failed: number;
   skipped: boolean;
   invalidTokens: string[];
+  results: TokenResult[];
   error?: string;
 };
+
+/**
+ * أخطاء تعني أن التوكن نفسه لم يعد صالحاً (حُذف التطبيق، تغيّر التوكن، أو من مشروع Firebase آخر).
+ * ما عداها (شبكة، حصة، خادم Google) فشل مؤقت تُعاد محاولته.
+ */
+const INVALID_TOKEN_CODES = new Set([
+  "messaging/registration-token-not-registered",
+  "messaging/invalid-registration-token",
+  "messaging/mismatched-credential",
+]);
+
+/** أخطاء الاعتماد/الإعداد: تصيب كل التوكنات — تُسجَّل كخطأ عام للإرسال. */
+const CREDENTIAL_CODES = new Set([
+  "messaging/third-party-auth-error",
+  "messaging/authentication-error",
+  "app/invalid-credential",
+  "messaging/server-unavailable",
+  "messaging/internal-error",
+]);
 
 @Injectable()
 export class PushService implements OnModuleInit {
   private readonly logger = new Logger(PushService.name);
   private messaging: admin.messaging.Messaging | null = null;
   private enabled = false;
+  private projectId: string | null = null;
+  private initError: string | null = null;
 
   constructor(private readonly config: ConfigService) {}
 
@@ -35,11 +69,15 @@ export class PushService implements OnModuleInit {
     return this.enabled;
   }
 
+  info() {
+    return { enabled: this.enabled, projectId: this.projectId, initError: this.initError };
+  }
+
   private initFirebase() {
     try {
       const rawJson = this.config.get<string>("FIREBASE_SERVICE_ACCOUNT_JSON");
       const path = this.config.get<string>("FIREBASE_SERVICE_ACCOUNT_PATH");
-      let credentials: admin.ServiceAccount | null = null;
+      let credentials: (admin.ServiceAccount & { project_id?: string }) | null = null;
 
       if (rawJson?.trim()) {
         credentials = JSON.parse(rawJson) as admin.ServiceAccount;
@@ -48,6 +86,7 @@ export class PushService implements OnModuleInit {
       }
 
       if (!credentials) {
+        this.initError = "Firebase غير مُعدّ على السيرفر (لا ملف اعتماد)";
         this.logger.warn("Firebase not configured — push notifications will be saved in-app only");
         return;
       }
@@ -56,10 +95,38 @@ export class PushService implements OnModuleInit {
         admin.initializeApp({ credential: admin.credential.cert(credentials) });
       }
       this.messaging = admin.messaging();
+      this.projectId = credentials.projectId ?? credentials.project_id ?? null;
       this.enabled = true;
-      this.logger.log("Firebase Cloud Messaging initialized");
+      this.logger.log(`Firebase Cloud Messaging initialized (project ${this.projectId ?? "?"})`);
     } catch (err) {
-      this.logger.warn(`Firebase init failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.initError = err instanceof Error ? err.message : String(err);
+      this.logger.error(`Firebase init failed: ${this.initError}`);
+    }
+  }
+
+  /**
+   * فحص الاعتماد فعلياً: يطلب access token من Google (مفتاح محذوف أو منتهي يفشل هنا)،
+   * ثم إرسال تجريبي (validate_only) لتوكن وهمي — يجب أن يُرفض التوكن لا الاعتماد.
+   */
+  async checkCredentials(): Promise<{ ok: boolean; projectId: string | null; error?: string }> {
+    if (!this.enabled || !this.messaging) {
+      return { ok: false, projectId: this.projectId, error: this.initError ?? "Firebase غير مفعّل" };
+    }
+    try {
+      const app = admin.app();
+      await app.options.credential?.getAccessToken();
+    } catch (err) {
+      return { ok: false, projectId: this.projectId, error: `الاعتماد مرفوض من Google: ${errMessage(err)}` };
+    }
+    try {
+      await this.messaging.send({ token: "credential-check-invalid-token", data: { ping: "1" } }, true);
+      return { ok: true, projectId: this.projectId };
+    } catch (err) {
+      const code = (err as { code?: string })?.code ?? "";
+      if (code === "messaging/invalid-argument" || INVALID_TOKEN_CODES.has(code)) {
+        return { ok: true, projectId: this.projectId };
+      }
+      return { ok: false, projectId: this.projectId, error: `${code} ${errMessage(err)}`.trim() };
     }
   }
 
@@ -81,10 +148,13 @@ export class PushService implements OnModuleInit {
     return `${publicBase}/${rewritten.replace(/^\//, "")}`;
   }
 
+  /** بيانات FCM نصوص فقط، ومفاتيح Google المحجوزة ممنوعة. */
   private stringifyData(data: Record<string, string>): Record<string, string> {
     const out: Record<string, string> = {};
     for (const [key, value] of Object.entries(data)) {
       if (value == null) continue;
+      if (key === "from" || key === "notification" || key === "message_type" || key === "collapse_key") continue;
+      if (key.startsWith("google.") || key.startsWith("gcm.")) continue;
       const s = String(value).trim();
       if (!s) continue;
       out[key] = s;
@@ -92,22 +162,8 @@ export class PushService implements OnModuleInit {
     return out;
   }
 
-  async sendToTokens(tokens: string[], payload: PushPayload): Promise<PushSendResult> {
-    if (!tokens.length) {
-      return { sent: 0, failed: 0, skipped: true, invalidTokens: [], error: "No device tokens" };
-    }
-
-    if (!this.enabled || !this.messaging) {
-      return { sent: 0, failed: 0, skipped: true, invalidTokens: [], error: "Firebase not configured" };
-    }
-
-    const unique = [...new Set(tokens.filter(Boolean))];
-    const CHUNK = 500;
-    let sent = 0;
-    let failed = 0;
-    const invalidTokens: string[] = [];
+  buildMessage(payload: PushPayload): Omit<admin.messaging.MulticastMessage, "tokens"> {
     const imageUrl = PushService.toAbsoluteImageUrl(payload.imageUrl);
-
     const data = this.stringifyData({
       ...payload.data,
       title: payload.title,
@@ -115,60 +171,98 @@ export class PushService implements OnModuleInit {
       ...(imageUrl ? { imageUrl } : {}),
       click_action: "FLUTTER_NOTIFICATION_CLICK",
     });
+    const ttl = payload.ttlSeconds;
+    return {
+      notification: {
+        title: payload.title,
+        body: payload.body,
+        ...(imageUrl ? { imageUrl } : {}),
+      },
+      data,
+      android: {
+        priority: "high",
+        ...(ttl ? { ttl: ttl * 1000 } : {}),
+        notification: {
+          channelId: "alhayaa_notifications",
+          sound: "default",
+          icon: "ic_notification",
+          color: "#0B8F7A",
+          ...(imageUrl ? { imageUrl } : {}),
+          clickAction: "FLUTTER_NOTIFICATION_CLICK",
+        },
+      },
+      apns: {
+        headers: {
+          "apns-priority": "10",
+          ...(ttl ? { "apns-expiration": String(Math.floor(Date.now() / 1000) + ttl) } : {}),
+        },
+        payload: {
+          aps: {
+            sound: "default",
+            badge: 1,
+            ...(imageUrl ? { mutableContent: true } : {}),
+          },
+        },
+        fcmOptions: imageUrl ? { imageUrl } : undefined,
+      },
+    };
+  }
+
+  /**
+   * يرسل لكل توكن ويعيد نتيجة كل واحد. [dryRun]: Google يتحقق من الرسالة والتوكن ولا يوصلها لأي هاتف.
+   */
+  async sendToTokens(tokens: string[], payload: PushPayload, opts: { dryRun?: boolean } = {}): Promise<PushSendResult> {
+    const unique = [...new Set(tokens.filter(Boolean))];
+    if (!unique.length) {
+      return { sent: 0, failed: 0, skipped: true, invalidTokens: [], results: [], error: "لا أجهزة مسجّلة لهذا الجمهور" };
+    }
+
+    if (!this.enabled || !this.messaging) {
+      return { sent: 0, failed: 0, skipped: true, invalidTokens: [], results: [], error: this.initError ?? "Firebase غير مفعّل" };
+    }
+
+    const CHUNK = 500;
+    const message = this.buildMessage(payload);
+    const results: TokenResult[] = [];
+    let batchError: string | undefined;
 
     for (let i = 0; i < unique.length; i += CHUNK) {
       const batch = unique.slice(i, i + CHUNK);
       try {
-        const response = await this.messaging.sendEachForMulticast({
-          tokens: batch,
-          notification: {
-            title: payload.title,
-            body: payload.body,
-            ...(imageUrl ? { imageUrl } : {}),
-          },
-          data,
-          android: {
-            priority: "high",
-            notification: {
-              channelId: "alhayaa_notifications",
-              sound: "default",
-              icon: "ic_notification",
-              color: "#0B8F7A",
-              ...(imageUrl ? { imageUrl } : {}),
-              clickAction: "FLUTTER_NOTIFICATION_CLICK",
-            },
-          },
-          apns: {
-            payload: {
-              aps: {
-                sound: "default",
-                badge: 1,
-                ...(imageUrl ? { mutableContent: true } : {}),
-              },
-            },
-            fcmOptions: imageUrl ? { imageUrl } : undefined,
-          },
-        });
-        sent += response.successCount;
-        failed += response.failureCount;
-
+        const response = await this.messaging.sendEachForMulticast({ ...message, tokens: batch }, opts.dryRun === true);
         response.responses.forEach((res, idx) => {
-          if (res.success) return;
-          const code = res.error?.code ?? "";
-          this.logger.warn(`FCM token fail: ${code} ${res.error?.message ?? ""}`);
-          if (
-            code === "messaging/registration-token-not-registered" ||
-            code === "messaging/invalid-registration-token"
-          ) {
-            invalidTokens.push(batch[idx]);
+          const token = batch[idx];
+          if (res.success) {
+            results.push({ token, ok: true, invalid: false });
+            return;
           }
+          const code = res.error?.code ?? "unknown";
+          const msg = res.error?.message ?? "";
+          if (CREDENTIAL_CODES.has(code)) batchError = `${code} ${msg}`.trim();
+          results.push({ token, ok: false, invalid: INVALID_TOKEN_CODES.has(code), code, message: msg.slice(0, 300) });
         });
       } catch (err) {
-        failed += batch.length;
-        this.logger.error(`FCM batch failed: ${err instanceof Error ? err.message : String(err)}`);
+        const code = (err as { code?: string })?.code ?? "batch-error";
+        batchError = `${code} ${errMessage(err)}`.trim();
+        this.logger.error(`FCM batch failed (${batch.length} tokens): ${batchError}`);
+        for (const token of batch) results.push({ token, ok: false, invalid: false, code, message: errMessage(err).slice(0, 300) });
       }
     }
 
-    return { sent, failed, skipped: false, invalidTokens };
+    const sent = results.filter((r) => r.ok).length;
+    const failed = results.length - sent;
+    const invalidTokens = results.filter((r) => r.invalid).map((r) => r.token);
+    if (failed) {
+      const byCode = new Map<string, number>();
+      for (const r of results) if (!r.ok) byCode.set(r.code ?? "?", (byCode.get(r.code ?? "?") ?? 0) + 1);
+      this.logger.warn(
+        `FCM ${opts.dryRun ? "dry-run " : ""}sent=${sent} failed=${failed} [${[...byCode].map(([c, n]) => `${c}×${n}`).join(", ")}]`,
+      );
+    }
+    return { sent, failed, skipped: false, invalidTokens, results, error: batchError };
   }
+}
+
+function errMessage(err: unknown) {
+  return err instanceof Error ? err.message : String(err);
 }

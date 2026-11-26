@@ -83,6 +83,10 @@ export const queries = {
   notifications: (params?: any) =>
     api.get("/notifications", { params: { admin: 1, ...params } }).then((r) => r.data),
   notificationStats: () => api.get("/notifications/stats").then((r) => r.data?.data ?? r.data),
+  notificationDetail: (id: string) => api.get(`/notifications/${id}/detail`).then((r) => r.data?.data ?? r.data),
+  notificationAudienceOptions: () => api.get("/notifications/audience/options").then((r) => r.data?.data ?? r.data),
+  notificationOrderTemplates: () => api.get("/notifications/order-templates").then((r) => r.data?.data ?? r.data),
+  notificationTestDevices: () => api.get("/notifications/test-devices").then((r) => r.data?.data ?? r.data),
   skinConcerns: (all = true) =>
     api.get("/skin-concerns", { params: { all: all ? 1 : 0 } }).then((r) => r.data?.data ?? r.data),
   shippingZones: () => api.get("/shipping/zones/all").then((r) => r.data?.data ?? r.data),
@@ -208,6 +212,21 @@ export const mutations = {
     api.post("/notifications/send", data).then((r) => r.data?.data ?? r.data),
   resendNotification: (id: string) =>
     api.post(`/notifications/${id}/resend`).then((r) => r.data?.data ?? r.data),
+  retryFailedNotification: (id: string) =>
+    api.post(`/notifications/${id}/retry-failed`).then((r) => r.data?.data ?? r.data),
+  cancelScheduledNotification: (id: string) =>
+    api.post(`/notifications/${id}/cancel`).then((r) => r.data?.data ?? r.data),
+  sendNotificationNow: (id: string) =>
+    api.post(`/notifications/${id}/send-now`).then((r) => r.data?.data ?? r.data),
+  rescheduleNotification: ({ id, scheduledAt }: { id: string; scheduledAt: string }) =>
+    api.post(`/notifications/${id}/reschedule`, { scheduledAt }).then((r) => r.data?.data ?? r.data),
+  previewNotificationAudience: (audience: any) =>
+    api.post("/notifications/audience/preview", { audience }).then((r) => r.data?.data ?? r.data),
+  testNotification: (data: any) => api.post("/notifications/test", data).then((r) => r.data?.data ?? r.data),
+  saveNotificationOrderTemplates: (templates: any) =>
+    api.put("/notifications/order-templates", { templates }).then((r) => r.data?.data ?? r.data),
+  validateNotificationDevices: () => api.post("/notifications/devices/validate").then((r) => r.data?.data ?? r.data),
+  checkNotificationCredentials: () => api.post("/notifications/credentials/check").then((r) => r.data?.data ?? r.data),
   deleteNotification: (id: string) => api.delete(`/notifications/${id}`).then((r) => r.data),
 
   createHomeBlock: (data: any) =>

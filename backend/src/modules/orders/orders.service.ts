@@ -628,6 +628,8 @@ export class OrdersService {
 
     // النقاط المكتسبة (ومكافأة أول طلب) لا تُضاف هنا: تُضاف عند التسليم (updateStatus)،
     // فلا تُصرف على طلب ثانٍ ثم يُلغى الأول فيبقى خصمها على المتجر.
+    // إشعار «استلمنا طلبك» (معطّل افتراضياً — يُفعّل من قوالب إشعارات الطلبات).
+    this.events.emitStatusChanged({ orderId: order.id, status: "PLACED", actorId: userId });
     return order;
   }
 
@@ -672,6 +674,11 @@ export class OrdersService {
           meta: { status: dto.status, previousStatus: order.status, orderTotal: order.total, orderNumber: order.orderNumber, ...(dto.reason?.trim() ? { reason: dto.reason.trim().slice(0, 300) } : {}) },
         },
       });
+      // تغيير يدوي من الإدارة: إشعار واحد للزبونة بالحالة الجديدة (قالبه من «إشعارات الطلبات»).
+      // مسارات هاي إكسبريس والكاشير تستدعي هذه الدالة بلا actorId وترسل إشعارها بنفسها.
+      if (dto.status !== order.status) {
+        this.events.emitStatusChanged({ orderId: id, status: dto.status, previousStatus: order.status, actorId });
+      }
     }
     return updated;
   }
@@ -732,6 +739,11 @@ export class OrdersService {
 
     await this.loyalty.reverseForCancelledOrder(order.userId, order.id);
     this.events.emitCancelled({ orderId: order.id, actorId: actor.id });
+    // إلغاء مباشر من الموظفين (زر الإلغاء): إشعار للزبونة. إلغاء الزبونة بنفسها لا يُشعرها،
+    // والإلغاء عبر تغيير الحالة (audit=false) يُشعرها من updateStatus، والنظام (مرتجع هاي إكسبريس) يرسل إشعاره.
+    if (actor.staff && actor.id && actor.audit !== false) {
+      this.events.emitStatusChanged({ orderId: order.id, status: OrderStatus.CANCELLED, previousStatus: order.status, actorId: actor.id });
+    }
     // كل إلغاء يُسجَّل: من ألغى (الزبونة / الإدارة / النظام) ومتى ومن أي حالة —
     // بنفس نوع سجل تغيير الحالة فيظهر في سجل الطلب في تطبيق المدير ولوحة التحكم.
     if (actor.audit !== false) {

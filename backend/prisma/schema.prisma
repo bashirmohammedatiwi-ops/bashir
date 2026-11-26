@@ -160,6 +160,8 @@ enum NotificationLinkType {
 enum NotificationTargetType {
   ALL
   USER
+  /// جمهور مخصّص (مدينة، براند، عالم، نشاط الشراء…) — المستلمون في NotificationRecipient.
+  SEGMENT
 }
 
 enum NotificationPushStatus {
@@ -168,6 +170,19 @@ enum NotificationPushStatus {
   PARTIAL
   FAILED
   SKIPPED
+  /// مجدول لوقت لاحق — لا يظهر في التطبيق قبل إرساله.
+  SCHEDULED
+  /// أُلغي قبل موعد إرساله.
+  CANCELLED
+  /// يُرسل الآن.
+  SENDING
+}
+
+enum NotificationDeliveryStatus {
+  SENT
+  FAILED
+  /// التوكن لم يعد صالحاً (حُذف التطبيق أو تغيّر التوكن) — عُطّل الجهاز.
+  INVALID
 }
 
 enum HomeBlockType {
@@ -1280,6 +1295,7 @@ model DeviceToken {
   updatedAt   DateTime @updatedAt
 
   user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  deliveries  NotificationDelivery[]
 
   @@index([userId])
   @@index([isActive])
@@ -1306,14 +1322,66 @@ model Notification {
   sentAt          DateTime?
   readAt          DateTime?
   createdAt       DateTime                 @default(now())
+  /// وصف الجمهور كما اختارته الإدارة (يُعاد حسابه عند الإرسال المجدول).
+  audience        Json?
+  audienceLabel   String?
+  /// أجهزة استُهدفت فعلاً عند الإرسال.
+  targetCount     Int                      @default(0)
+  /// توكنات تبيّن أنها لم تعد صالحة فعُطّلت.
+  invalidCount    Int                      @default(0)
+  /// آخر خطأ من Firebase (اعتماد، شبكة…) — لا يُبتلع بصمت.
+  lastError       String?
+  /// إرسال تجريبي لأجهزة الإدارة فقط — لا يظهر في قائمة التطبيق.
+  isTest          Boolean                  @default(false)
+  createdById     String?
+  /// نوع إشعار الطلب (SHIPPED، DELIVERED…) في إشعارات الطلبات التلقائية.
+  orderNoticeKind String?
 
   user            User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
   reads           NotificationRead[]
+  deliveries      NotificationDelivery[]
+  recipients      NotificationRecipient[]
 
   @@index([userId])
   @@index([createdAt])
   @@index([pushStatus])
   @@index([linkType])
+  @@index([targetType, createdAt])
+  @@index([pushStatus, scheduledAt])
+}
+
+/// نتيجة الإرسال لكل جهاز — للإحصاء، وإعادة المحاولة للفاشل فقط، والتحقق أن الإشعار ذهب لصاحبه.
+model NotificationDelivery {
+  id              String                     @id @default(uuid())
+  notificationId  String
+  deviceTokenId   String?
+  token           String
+  userId          String?
+  platform        String?
+  status          NotificationDeliveryStatus
+  errorCode       String?
+  errorMessage    String?
+  attempts        Int                        @default(1)
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
+
+  notification    Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  deviceToken     DeviceToken? @relation(fields: [deviceTokenId], references: [id], onDelete: SetNull)
+
+  @@unique([notificationId, token])
+  @@index([notificationId, status])
+  @@index([userId])
+}
+
+/// مستلمو إشعار الجمهور المخصّص — يظهر في قائمة التطبيق لهم فقط.
+model NotificationRecipient {
+  notificationId  String
+  userId          String
+
+  notification    Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@id([notificationId, userId])
+  @@index([userId])
 }
 
 model NotificationRead {
