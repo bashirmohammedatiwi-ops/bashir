@@ -2,7 +2,11 @@ import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import * as admin from "firebase-admin";
 import * as fs from "fs";
+import * as path from "path";
 import { rewriteMediaUrl } from "../../common/media-url.util";
+
+const MEDIA_VARIANT_SUFFIX = /_(?:large|medium|small|thumb)(?=\.[a-z0-9]+$)/i;
+const fileExists = (p: string) => fs.promises.access(p).then(() => true, () => false);
 
 export type PushPayload = {
   title: string;
@@ -146,6 +150,51 @@ export class PushService implements OnModuleInit {
     if (rewritten.startsWith("/")) return `${origin}${rewritten}`;
     if (rewritten.startsWith("media/")) return `${origin}/${rewritten}`;
     return `${publicBase}/${rewritten.replace(/^\//, "")}`;
+  }
+
+  /** مسار الملف على القرص لصورة من وسائطنا (/media/...)، أو null لرابط خارجي. */
+  private static localMediaFile(absUrl: string): string | null {
+    let pathname: string;
+    try {
+      pathname = decodeURIComponent(new URL(absUrl).pathname);
+    } catch {
+      return null;
+    }
+    if (!pathname.startsWith("/media/")) return null;
+    const root = path.resolve(process.env.MEDIA_ROOT ?? "./uploads");
+    const file = path.resolve(root, pathname.slice("/media/".length));
+    return file.startsWith(root + path.sep) ? file : null;
+  }
+
+  /**
+   * رابط صورة الإشعار بعد التأكد أن الملف موجود فعلاً. نسخ الصورة (_large.jpg …) تُولَّد في
+   * الخلفية بعد الرفع، والإشعار المرسل فوراً كانت هواتفه تطلب الصورة قبل وجودها فتأخذ 404
+   * (وnginx يحفظ الـ404 دقيقة)، فيظهر الإشعار بلا صورة. ننتظر النسخة حتى [waitMs]، وإلا
+   * نرجع للأصل .jpg المكتوب لحظة الرفع. AVIF يُستبدل بـ JPG (أندرويد قبل 12 لا يفكّه).
+   */
+  static async readyImageUrl(raw?: string | null, waitMs = 20_000): Promise<string | undefined> {
+    let url = PushService.toAbsoluteImageUrl(raw);
+    if (!url) return undefined;
+    let file = PushService.localMediaFile(url);
+    if (!file) return url;
+    if (/\.avif$/i.test(file)) {
+      url = url.replace(/\.avif(?=$|\?)/i, ".jpg");
+      file = file.replace(/\.avif$/i, ".jpg");
+    }
+    const deadline = Date.now() + Math.max(0, waitMs);
+    for (;;) {
+      if (await fileExists(file)) return url;
+      if (!MEDIA_VARIANT_SUFFIX.test(file) || Date.now() >= deadline) break;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    // الأصل بلا لاحقة النسخة: .jpg ثم .webp
+    for (const ext of [".jpg", ".webp"]) {
+      const f = file.replace(MEDIA_VARIANT_SUFFIX, "").replace(/\.[a-z0-9]+$/i, ext);
+      if (f !== file && (await fileExists(f))) {
+        return url.replace(/_(?:large|medium|small|thumb)(\.[a-z0-9]+)(?=$|\?)/i, "$1").replace(/\.[a-z0-9]+(?=$|\?)/i, ext);
+      }
+    }
+    return url;
   }
 
   /** بيانات FCM نصوص فقط، ومفاتيح Google المحجوزة ممنوعة. */

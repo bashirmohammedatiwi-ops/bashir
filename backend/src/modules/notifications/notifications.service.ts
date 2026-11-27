@@ -534,7 +534,8 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       }
 
       const dataPayload = (n.data as Record<string, unknown>) ?? {};
-      const absoluteImage = PushService.toAbsoluteImageUrl(n.imageUrl) ?? null;
+      // الصورة يجب أن تكون موجودة لحظة وصول الإشعار، وإلا يعرضه الهاتف بلا صورة.
+      const absoluteImage = (await PushService.readyImageUrl(n.imageUrl)) ?? null;
       const ttl = n.type === NotificationType.OFFER || n.type === NotificationType.NEW_ARRIVAL ? 3 * 86_400 : undefined;
       const result = await this.push.sendToTokens(
         devices.map((d) => d.token),
