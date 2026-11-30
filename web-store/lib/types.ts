@@ -62,6 +62,8 @@ export type Product = {
   price: number;
   originalPrice: number;
   discountPercent: number;
+  /** عرض لوحة التحكم الساري (شارة + وقت الانتهاء) — صفحة المنتج فقط. */
+  activeOffer?: { id: string; label: string | null; endsAt: string } | null;
   rating: number;
   reviewCount: number;
   soldCount?: number;

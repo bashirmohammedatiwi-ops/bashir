@@ -14,6 +14,7 @@ import { CategoriesService } from "./categories.service";
 import { AdvisorService } from "../advisor/advisor.service";
 import { CreateProductDto, QueryProductsDto, UpdateProductDto } from "./dto/product.dto";
 import { InventorySyncService } from "../sync/inventory-sync.service";
+import { ProductOffersService } from "../sync/product-offers.service";
 import { SettingsService } from "../settings/settings.service";
 import { withPlaceholderImages, activeWithoutRealImagesWhere, hasRealProductImagesWhere } from "../../common/product-placeholder.util";
 import { rewriteProductMediaUrls, rewriteMediaUrl } from "../../common/media-url.util";
@@ -182,6 +183,7 @@ export class ProductsService {
     private readonly settings: SettingsService,
     private readonly homeFeedCache: HomeFeedCacheService,
     private readonly advisor: AdvisorService,
+    private readonly productOffers: ProductOffersService,
   ) {}
 
   /** قوائم المتجر تتكرر كثيراً أثناء التنقل بين الأقسام — نحفظها 20 ثانية. */
@@ -683,7 +685,9 @@ async suggest(query: string, lang: "ar" | "en" = "ar") {
       },
     });
     if (!product) throw new NotFoundException("Product not found");
-    return withPlaceholderImages(rewriteProductMediaUrls(this.formatProduct(product)));
+    // عرض لوحة التحكم الساري: شارته ووقت انتهائه (عدّاد في التطبيق والمتجر).
+    const activeOffer = await this.productOffers.activeOfferFor(product.offerId).catch(() => null);
+    return withPlaceholderImages(rewriteProductMediaUrls({ ...this.formatProduct(product), activeOffer }));
   }
 
   private formatProduct(product: any) {
@@ -807,6 +811,8 @@ async suggest(query: string, lang: "ar" | "en" = "ar") {
         await this.syncSkinConcerns(product.id, dto.concernIds);
       }
       if (manualStock) LowStockPolicy.invalidate();
+      // أسعار الـ POS كُتبت للتو — نعيد عرض لوحة التحكم الساري عليه (إن وُجد).
+      await this.productOffers.reconcile([product.id]).catch(() => undefined);
       await this.homeFeedCache.invalidateAll();
       this.advisor.markDirty();
       return this.findOne(product.id);
@@ -948,6 +954,7 @@ async suggest(query: string, lang: "ar" | "en" = "ar") {
       await this.syncSkinConcerns(id, dto.concernIds);
     }
     if (dto.manualStock !== undefined && dto.manualStock !== existing.manualStock) LowStockPolicy.invalidate();
+    await this.productOffers.reconcile([id]).catch(() => undefined);
     await this.homeFeedCache.invalidateAll();
     this.advisor.markDirty();
     return this.findOne(id);

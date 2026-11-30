@@ -55,6 +55,8 @@ export const queries = {
   coupons: () => api.get("/coupons").then((r) => r.data?.data ?? r.data),
   productOffers: () => api.get("/admin/product-offers").then((r) => r.data?.data ?? r.data),
   productOffer: (id: string) => api.get(`/admin/product-offers/${id}`).then((r) => r.data?.data ?? r.data),
+  offerProductSearch: (q: string) =>
+    api.get("/admin/product-offers/search-products", { params: { q, limit: 30 } }).then((r) => r.data?.data ?? r.data),
   assistantGuides: () => api.get("/assistant/guides").then((r) => r.data?.data ?? r.data),
   advisorTraining: () => api.get("/advisor/admin/training").then((r) => r.data?.data ?? r.data),
   advisorPhrases: (params?: { source?: string; q?: string }) =>
@@ -279,6 +281,10 @@ export const mutations = {
   updateProductOffer: (id: string, data: any) =>
     api.patch(`/admin/product-offers/${id}`, data).then((r) => r.data?.data ?? r.data),
   deleteProductOffer: (id: string) => api.delete(`/admin/product-offers/${id}`).then((r) => r.data),
+  previewProductOffer: (data: any) => api.post("/admin/product-offers/preview", data).then((r) => r.data?.data ?? r.data),
+  duplicateProductOffer: (id: string) =>
+    api.post(`/admin/product-offers/${id}/duplicate`).then((r) => r.data?.data ?? r.data),
+  reconcileProductOffers: () => api.post("/admin/product-offers/reconcile").then((r) => r.data?.data ?? r.data),
   createCoupon: (data: any) => api.post("/coupons", data).then((r) => r.data?.data ?? r.data),
   updateCoupon: (id: string, data: any) =>
     api.patch(`/coupons/${id}`, data).then((r) => r.data?.data ?? r.data),

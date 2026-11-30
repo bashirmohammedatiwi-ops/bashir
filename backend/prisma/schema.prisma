@@ -417,16 +417,38 @@ model Product {
   @@index([soldCount])
 }
 
-/// عرض خصم مؤقت من لوحة التحكم على منتجات (بالباركود): يبقى فوق أسعار الـ POS بين البداية والنهاية
-/// ثم يعود السعر وحده. مثال: «بيزلين — الجمعة السوداء 30%».
+/// عرض خصم مؤقت من لوحة التحكم (للتطبيق والمتجر فقط، لا يصل للكاشير): يبقى فوق أسعار الـ POS
+/// بين البداية والنهاية ثم يعود السعر وحده. مثال: «بيزلين — الجمعة السوداء 30%».
 model ProductOffer {
   id              String   @id @default(uuid())
   name            String
-  discountPercent Int
+  /// للتوافق مع القديم: للنوع PERCENT = discountValue، وإلا 0.
+  discountPercent Int      @default(0)
+  /// PERCENT = نسبة من السعر الأصلي | AMOUNT = مبلغ يُطرح من السعر الأصلي | FIXED_PRICE = سعر نهائي ثابت
+  discountType    String   @default("PERCENT")
+  discountValue   Int      @default(0)
+  /// سقف الخصم بالدينار لكل قطعة (للنسبة) — فارغ = بلا سقف.
+  maxDiscount     Int?
+  /// تقريب سعر العرض لأقرب مضاعف (250 مثلاً) — 0 = بلا تقريب.
+  roundTo         Int      @default(250)
+  /// عند تداخل عرضين على منتج: الأعلى أولوية يفوز، وعند التساوي الأرخص للزبونة.
+  priority        Int      @default(0)
+  /// شارة تظهر للزبونة على المنتج («الجمعة البيضاء»).
+  label           String?
+  notes           String   @default("")
   startsAt        DateTime
   endsAt          DateTime
   isActive        Boolean  @default(true)
+  /// النطاق: كل المتجر، أو براندات/أقسام/منتجات/باركودات (أي واحد منها يكفي)، ناقص المستثنى.
+  allProducts     Boolean  @default(false)
+  brandIds        String[] @default([])
+  categoryIds     String[] @default([])
+  productIds      String[] @default([])
   barcodes        String[] @default([])
+  excludeProductIds String[] @default([])
+  excludeBrandIds String[] @default([])
+  /// لا يُطبّق على منتج سعره الأصلي أقل من هذا — 0 = بلا حد.
+  minBasePrice    Int      @default(0)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -444,6 +466,8 @@ model ProductOfferItem {
   prevOriginalPrice   Int
   prevDiscountPercent Int
   prevIsPromo         Boolean
+  /// أسعار التدرجات قبل العرض: [{id, price, originalPrice, discountPercent}]
+  prevShades          Json?
   createdAt           DateTime @default(now())
 
   offer               ProductOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)

@@ -20,6 +20,6 @@ import { StockAlertService } from "./stock-alert.service";
     OrderReservationsService,
     QamarCatalogNotifierService,
   ],
-  exports: [InventorySyncService, QamarCatalogNotifierService],
+  exports: [InventorySyncService, QamarCatalogNotifierService, ProductOffersService],
 })
 export class SyncModule {}

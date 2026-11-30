@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLoyaltyRules } from "../Providers";
 import { FreeShippingBar, QtyStepper } from "../cart/CartDrawer";
+import { OfferCountdown } from "./OfferCountdown";
 import { api } from "@/lib/api";
 import { arPoints, brandLabel, cartSubtotalSafe, formatPrice, productName } from "./buyHelpers";
 import { useRestockAlerts, useRestockToggle } from "@/lib/hooks/alerts";
@@ -119,6 +120,7 @@ export function BuyPanel({ product: p, onShade }: { product: Product; onShade?: 
           <Price value={price} old={p.originalPrice > price ? p.originalPrice : null} size="lg" />
           {p.originalPrice > price && <span className="rounded-full bg-rose-soft px-3 py-1 text-sm font-extrabold text-sale">وفّري {formatPrice(p.originalPrice - price)}</span>}
         </div>
+        <OfferCountdown offer={p.activeOffer} />
 
         {shades.length > 1 && (
           <div id="shades">
