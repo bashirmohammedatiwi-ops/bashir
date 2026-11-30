@@ -29,6 +29,8 @@ const nextConfig = {
       { source: "/loyalty", destination: "/account/points", permanent: false },
       { source: "/categories-tab", destination: "/categories", permanent: false },
       { source: "/register", destination: "/signup", permanent: false },
+      // رابط مختصر لصفحة التطبيق. /get رابط ذكي يفتح المتجر حسب الجهاز (app/get/route.ts).
+      { source: "/download", destination: "/app", permanent: false },
     ];
   },
 };
