@@ -171,8 +171,10 @@ export class ShippingService {
           }))
         : null;
 
+    // صفر أو أقل = لا توصيل مجاني بقيمة الطلب (يبقى مجانياً بكوبون التوصيل المجاني فقط).
+    const freeByThreshold = threshold > 0 && subtotal >= threshold;
     let fee = 0;
-    if (input.freeShipping || subtotal >= threshold) {
+    if (input.freeShipping || freeByThreshold) {
       fee = 0;
     } else if (shippingArea?.fee != null) {
       fee = shippingArea.fee;
@@ -189,7 +191,7 @@ export class ShippingService {
       area: input.area?.trim() ?? null,
       zoneId: zone?.id ?? null,
       areaId: shippingArea?.id ?? null,
-      freeShippingApplied: input.freeShipping || subtotal >= threshold,
+      freeShippingApplied: !!input.freeShipping || freeByThreshold,
       pickupEnabled: settings.pickupEnabled ?? true,
       pickupAddress: settings.pickupAddress ?? "",
       pickupHours: settings.pickupHours ?? "",

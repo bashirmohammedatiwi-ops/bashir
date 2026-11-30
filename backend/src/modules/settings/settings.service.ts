@@ -118,6 +118,7 @@ export class SettingsService {
     const s = await this.getAll();
     const fee = Number(s.shippingFee ?? DEFAULT_STORE_SETTINGS.shippingFee);
     const threshold = Number(s.freeShippingThreshold ?? DEFAULT_STORE_SETTINGS.freeShippingThreshold);
-    return subtotal >= threshold ? 0 : fee;
+    // صفر أو أقل = لا توصيل مجاني بقيمة الطلب.
+    return threshold > 0 && subtotal >= threshold ? 0 : fee;
   }
 }
