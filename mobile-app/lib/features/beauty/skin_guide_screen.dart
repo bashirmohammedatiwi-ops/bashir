@@ -345,8 +345,9 @@ class _GuideBody extends ConsumerWidget {
     final c = guide.concern;
     final width = MediaQuery.sizeOf(context).width;
     void openAll() => context.push('/products?concernSlug=${Uri.encodeComponent(c.slug)}&title=${Uri.encodeComponent(c.name)}');
-    final color = parseHex(c.color) ?? t.accent;
+    final color = parseHex(c.color) ?? skinConcernColor(c.slug) ?? t.accent;
     final dark = Color.lerp(color, Colors.black, 0.4)!;
+    final art = skinConcernArt(c.slug);
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
@@ -375,7 +376,21 @@ class _GuideBody extends ConsumerWidget {
             background: Stack(
               fit: StackFit.expand,
               children: [
-                if (c.imageUrl != null)
+                if (art != null)
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: const Alignment(0, -0.3),
+                        radius: 0.95,
+                        colors: [Color.lerp(color, Colors.white, 0.75)!, color],
+                      ),
+                    ),
+                    child: Align(
+                      alignment: const Alignment(0, -0.25),
+                      child: SkinConcernArt(concern: c, size: 150),
+                    ),
+                  )
+                else if (c.imageUrl != null)
                   AppNetworkImage(url: c.imageUrl!, width: width, fit: BoxFit.cover)
                 else
                   DecoratedBox(
@@ -402,7 +417,7 @@ class _GuideBody extends ConsumerWidget {
                     children: [
                       Text(s.beautySkinGuide, style: AppText.micro.copyWith(color: Colors.white.withValues(alpha: 0.8))),
                       const SizedBox(height: 4),
-                      Text('${c.icon != null ? '${c.icon} ' : ''}${c.name}', maxLines: 2, overflow: TextOverflow.ellipsis,
+                      Text('${art == null && c.icon != null ? '${c.icon} ' : ''}${c.name}', maxLines: 2, overflow: TextOverflow.ellipsis,
                           style: AppText.display.copyWith(color: Colors.white)),
                       if (c.subtitle != null)
                         Text(c.subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.bodySmall.copyWith(color: Colors.white.withValues(alpha: 0.9))),

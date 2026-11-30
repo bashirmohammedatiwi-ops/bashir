@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -48,6 +49,43 @@ String routineIcon(BeautyPackage p) => p.isMorning
 void openPackage(BuildContext context, BeautyPackage p) {
   HapticFeedback.selectionClick();
   context.push('/package/${Uri.encodeComponent(p.routeId)}', extra: p);
+}
+
+// ─── رسومات مشاكل البشرة ─────────────────────────────────────────────────────
+
+/// رسومات مضمّنة بالتطبيق لمشاكل الدليل المعروفة (بنفس أسلوب أيقونات العوالم)؛
+/// تتقدّم على صورة لوحة التحكم حتى تبقى المجموعة متناسقة. مشكلة جديدة بلا رسم تبقى على صورتها.
+const _concernArtSlugs = {'acne', 'pigmentation', 'dryness', 'sensitivity', 'wrinkles', 'dark-circles', 'oiliness', 'dullness'};
+String? skinConcernArt(String slug) => _concernArtSlugs.contains(slug) ? 'assets/skin/$slug.svg' : null;
+
+/// لون افتراضي لكل مشكلة (حين لا تحدّده اللوحة) — من ألوان رسمها.
+const _concernColors = <String, Color>{
+  'acne': Color(0xFFD2405A),
+  'pigmentation': Color(0xFFB9783F),
+  'dryness': Color(0xFF2F86D0),
+  'sensitivity': Color(0xFF2E9E66),
+  'wrinkles': Color(0xFFC9487A),
+  'dark-circles': Color(0xFF7A5BA8),
+  'oiliness': Color(0xFFC38A12),
+  'dullness': Color(0xFFE0679A),
+};
+Color? skinConcernColor(String slug) => _concernColors[slug];
+
+/// رسم المشكلة: المضمّن، وإلا صورة اللوحة، وإلا رمزها.
+class SkinConcernArt extends StatelessWidget {
+  final SkinConcern concern;
+  final double size;
+  const SkinConcernArt({super.key, required this.concern, this.size = 56});
+
+  @override
+  Widget build(BuildContext context) {
+    final art = skinConcernArt(concern.slug);
+    if (art != null) return ExcludeSemantics(child: SvgPicture.asset(art, width: size, height: size));
+    if (concern.imageUrl != null) {
+      return ClipOval(child: AppNetworkImage(url: concern.imageUrl!, width: size, height: size, fit: BoxFit.cover));
+    }
+    return ExcludeSemantics(child: Text(concern.icon ?? '✨', style: TextStyle(fontSize: size * 0.7)));
+  }
 }
 
 void openConcern(BuildContext context, SkinConcern c) {
@@ -640,7 +678,8 @@ class SkinConcernCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
     final t = context.worldTheme;
-    final color = parseHex(concern.color) ?? t.accent;
+    final color = parseHex(concern.color) ?? skinConcernColor(concern.slug) ?? t.accent;
+    final art = skinConcernArt(concern.slug);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final radius = BorderRadius.circular(AppCorners.lg + 2);
     // اختيار في الاختبار: حالة «محدد» لقارئ الشاشة؛ وإلا بطاقة تفتح الدليل.
@@ -664,7 +703,22 @@ class SkinConcernCard extends ConsumerWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (concern.imageUrl != null)
+            if (art != null) ...[
+              // الرسم على هالة فاتحة بلون المشكلة.
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0, -0.45),
+                    radius: 0.85,
+                    colors: [Colors.white, Color.lerp(color, Colors.white, 0.62)!],
+                  ),
+                ),
+              ),
+              Align(
+                alignment: const Alignment(0, -0.62),
+                child: ExcludeSemantics(child: SvgPicture.asset(art, width: width * 0.5, height: width * 0.5)),
+              ),
+            ] else if (concern.imageUrl != null)
               AppNetworkImage(url: concern.imageUrl!, width: width, fit: BoxFit.cover)
             else
               Align(
@@ -676,7 +730,7 @@ class SkinConcernCard extends ConsumerWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  stops: const [0.35, 1],
+                  stops: art != null ? const [0.5, 1] : const [0.35, 1],
                   colors: [Colors.transparent, Color.lerp(color, Colors.black, 0.35)!.withValues(alpha: 0.92)],
                 ),
               ),
@@ -710,7 +764,7 @@ class SkinConcernCard extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${concern.imageUrl != null && concern.icon != null ? '${concern.icon} ' : ''}${concern.name}',
+                              '${art == null && concern.imageUrl != null && concern.icon != null ? '${concern.icon} ' : ''}${concern.name}',
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: AppText.title3.copyWith(color: Colors.white, height: 1.2),

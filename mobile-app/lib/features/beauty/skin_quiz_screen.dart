@@ -454,6 +454,7 @@ class _QuizResult extends ConsumerWidget {
             ),
           ),
         ),
+        _SkinTypeProducts(type: type),
         match.when(
           loading: () => const Padding(
             padding: EdgeInsets.all(16),
@@ -500,6 +501,32 @@ class _QuizResult extends ConsumerWidget {
             );
           },
         ),
+      ],
+    );
+  }
+}
+
+/// منتجات تناسب نوع البشرة — تظهر فقط حين توجد منتجات معلَّمة بهذا النوع.
+class _SkinTypeProducts extends ConsumerWidget {
+  final SkinType type;
+  const _SkinTypeProducts({required this.type});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stringsProvider);
+    final items = ref.watch(skinTypeProductsProvider(type.key)).valueOrNull ?? const [];
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppSectionTitle(
+          title: s.beautyPickedForSkin(type),
+          actionLabel: s.beautyViewAll,
+          onAction: () => context.push(
+            '/products?skinType=${type.key}&title=${Uri.encodeComponent(s.beautyProductsForSkinTitle(type))}',
+          ),
+        ),
+        HorizontalProductList(products: items),
       ],
     );
   }

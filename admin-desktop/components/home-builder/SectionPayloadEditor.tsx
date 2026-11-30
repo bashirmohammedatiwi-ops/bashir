@@ -215,6 +215,8 @@ export function SectionPayloadEditor(props: Props) {
                 { value: "chips", label: "شرائح نصية" },
                 { value: "circles", label: "دوائر بصور" },
                 { value: "cards", label: "بطاقات" },
+                { value: "grid", label: "شبكة بطاقات كبيرة" },
+                { value: "entry", label: "مدخل دليل البشرة (اختبار + مشاكل + أنواع البشرة) — من إصدار التطبيق الجديد" },
               ]}
             />
           </Form.Item>

@@ -66,6 +66,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/worlds/
+    - assets/skin/
     - assets/images/alhayat_butterfly_logo.png
     - assets/images/app_icon_brand_foreground.png
     - assets/fonts/licenses/

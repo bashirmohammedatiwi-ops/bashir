@@ -298,4 +298,11 @@ extension BeautyStringsX on AppStrings {
   String beautyPickedForSkin(SkinType t) =>
       isAr ? 'مختار لبشرتكِ ${t.labelAr} ${t.emoji}' : 'Picked for your ${t.labelEn.toLowerCase()} skin ${t.emoji}';
   String get beautyFullRoutine => isAr ? 'روتيني كامل' : 'My full routine';
+
+  // ─── مدخل الدليل في عالم العناية ───
+  String get beautyEntryTitle => isAr ? 'بشرتكِ تستاهل روتين يناسبها' : 'Your skin deserves a routine that fits';
+  String get beautyTakeQuiz => isAr ? 'اختبري نوع بشرتكِ' : 'Find your skin type';
+  String get beautyWhatBothersYou => isAr ? 'شنو يزعج بشرتكِ؟' : 'What bothers your skin?';
+  String get beautyShopByType => isAr ? 'تسوّقي حسب نوع بشرتكِ' : 'Shop by skin type';
+  String beautyTypeChip(SkinType t) => isAr ? t.labelAr : t.labelEn;
 }

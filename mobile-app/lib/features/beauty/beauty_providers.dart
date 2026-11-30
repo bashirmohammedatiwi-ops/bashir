@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/api_client.dart';
 import '../../data/models/beauty.dart';
+import '../../data/models/product.dart';
 import '../../data/services/api_service.dart';
 import '../auth/auth_provider.dart';
 import '../worlds/worlds_provider.dart';
@@ -65,6 +66,12 @@ Future<void> refreshBeautyCatalog(WidgetRef ref, {List<String> kinds = const [],
 
 final beautyPackageProvider = FutureProvider.family.autoDispose<BeautyPackage, String>((ref, idOrSlug) {
   return ref.read(apiServiceProvider).getPackage(idOrSlug);
+});
+
+/// منتجات معلَّمة بنوع بشرة (من لوحة التحكم) — كل العوالم، المتوفر فقط.
+final skinTypeProductsProvider = FutureProvider.family.autoDispose<List<Product>, String>((ref, key) async {
+  final r = await ref.read(apiServiceProvider).getProducts(page: 1, limit: 12, skinType: key, inStock: true, sort: 'popular');
+  return r.items;
 });
 
 final skinMatchProvider = FutureProvider.autoDispose<SkinMatch?>((ref) {

@@ -13,6 +13,7 @@ import '../worlds/world_theme.dart';
 import 'beauty_providers.dart';
 import 'beauty_strings.dart';
 import 'beauty_widgets.dart';
+import 'skin_guide_entry.dart';
 
 // ─── دليل البشرة ─────────────────────────────────────────────────────────────
 
@@ -28,6 +29,8 @@ class SkinGuideHomeSection extends ConsumerWidget {
     final concerns = section.concerns;
     if (concerns.isEmpty) return const SizedBox.shrink();
     final display = section.display ?? section.layout ?? 'cards';
+    // «مدخل دليل البشرة» (من لوحة التحكم): اختبار نوع البشرة + المشاكل برسوماتها + التسوّق حسب النوع.
+    if (display == 'entry') return const SkinGuideWorldEntry();
     return HomeSectionShell(
       section: section,
       compactTop: compactTop,
@@ -100,7 +103,7 @@ class _ConcernCircles extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(width: 14),
         itemBuilder: (context, i) {
           final c = concerns[i];
-          final color = parseHex(c.color) ?? t.accent;
+          final color = parseHex(c.color) ?? skinConcernColor(c.slug) ?? t.accent;
           return AppTap(
             onTap: () => openConcern(context, c),
             radius: BorderRadius.circular(AppCorners.md),
@@ -120,9 +123,11 @@ class _ConcernCircles extends StatelessWidget {
                     child: Container(
                       decoration: BoxDecoration(shape: BoxShape.circle, color: Color.lerp(color, Colors.white, 0.85)),
                       clipBehavior: Clip.antiAlias,
-                      child: c.imageUrl != null
-                          ? AppNetworkImage(url: c.imageUrl!, width: 66, fit: BoxFit.cover)
-                          : Center(child: Text(c.icon ?? '✨', style: const TextStyle(fontSize: 28))),
+                      child: skinConcernArt(c.slug) != null
+                          ? Padding(padding: const EdgeInsets.all(9), child: SkinConcernArt(concern: c, size: 48))
+                          : c.imageUrl != null
+                              ? AppNetworkImage(url: c.imageUrl!, width: 66, fit: BoxFit.cover)
+                              : Center(child: Text(c.icon ?? '✨', style: const TextStyle(fontSize: 28))),
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -154,7 +159,7 @@ class _ConcernChips extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, i) {
           final c = concerns[i];
-          final color = parseHex(c.color) ?? t.accent;
+          final color = parseHex(c.color) ?? skinConcernColor(c.slug) ?? t.accent;
           return AppTap(
             onTap: () => openConcern(context, c),
             radius: BorderRadius.circular(AppCorners.pill),
@@ -167,8 +172,11 @@ class _ConcernChips extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppCorners.pill),
                 border: Border.all(color: color.withValues(alpha: 0.35)),
               ),
-              child: Text('${c.icon ?? ''} ${c.name}'.trim(),
-                  style: AppText.label.copyWith(color: Color.lerp(color, Colors.black, 0.35))),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (skinConcernArt(c.slug) != null) ...[SkinConcernArt(concern: c, size: 22), const SizedBox(width: 6)],
+                Text(skinConcernArt(c.slug) != null ? c.name : '${c.icon ?? ''} ${c.name}'.trim(),
+                    style: AppText.label.copyWith(color: Color.lerp(color, Colors.black, 0.35))),
+              ]),
             ),
           );
         },
