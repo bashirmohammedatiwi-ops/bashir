@@ -16,11 +16,11 @@ export function OfferEvaluation({ data, loading, compact }: { data?: Evaluation 
       case "active":
         return list.filter((r) => r.isActive);
       case "discounted":
-        return list.filter((r) => r.offerPrice != null && !r.rival?.wins);
+        return list.filter((r) => r.offerPrice != null && !r.rival?.wins && !r.posBetter);
       case "conflict":
         return list.filter((r) => r.rival);
       case "none":
-        return list.filter((r) => r.offerPrice == null);
+        return list.filter((r) => r.offerPrice == null || r.posBetter);
       default:
         return list;
     }
@@ -62,7 +62,7 @@ export function OfferEvaluation({ data, loading, compact }: { data?: Evaluation 
           { value: "active", label: "المفعّل" },
           { value: "discounted", label: "المخفَّض" },
           { value: "conflict", label: "المتعارض" },
-          { value: "none", label: "لا ينطبق" },
+          { value: "none", label: "بلا تغيير" },
         ]}
       />
 
@@ -127,6 +127,10 @@ export function OfferEvaluation({ data, loading, compact }: { data?: Evaluation 
                   <Tag color={r.rival.wins ? "orange" : "gold"}>
                     {r.rival.wins ? "يغلبه" : "يغلب"}: {r.rival.name}
                   </Tag>
+                </Tooltip>
+              ) : r.posBetter ? (
+                <Tooltip title="سعر الكاشير الحالي أرخص من سعر العرض، فيبقى كما هو">
+                  <Tag>خصم الكاشير أكبر</Tag>
                 </Tooltip>
               ) : r.applied ? (
                 <Tag color="magenta">مطبّق الآن</Tag>

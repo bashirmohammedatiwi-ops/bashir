@@ -613,7 +613,9 @@ export class ProductOffersService implements OnModuleInit, OnModuleDestroy {
         !!rival && own != null && (rival.rule.priority > rule.priority || (rival.rule.priority === rule.priority && rival.price < own));
       if (info?.isActive) active++;
       if (info?.isActive && (info?.stock ?? 0) > 0) inStock++;
-      if (own != null && !loses) {
+      // خصم الكاشير أكبر من العرض: يبقى سعر الكاشير ولا يتغيّر شيء.
+      const posBetter = own != null && regular > 0 && regular <= own;
+      if (own != null && !loses && !posBetter) {
         discounted++;
         percentSum += pct;
       }
@@ -632,6 +634,7 @@ export class ProductOffersService implements OnModuleInit, OnModuleDestroy {
         offerPrice: own != null ? final : null,
         percent: own != null ? pct : 0,
         nowPrice: p.price,
+        posBetter,
         applied: !!selfId && p.offerId === selfId,
         rival: rival ? { id: rival.rule.id, name: rival.rule.name, wins: loses } : null,
       };

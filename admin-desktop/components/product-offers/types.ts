@@ -54,6 +54,8 @@ export type EvalRow = {
   regularPrice: number;
   offerPrice: number | null;
   percent: number;
+  /** خصم الكاشير أكبر من العرض فيبقى سعره. */
+  posBetter: boolean;
   nowPrice: number;
   applied: boolean;
   rival: { id: string; name: string; wins: boolean } | null;
