@@ -63,7 +63,7 @@ export const privacySections: Record<LegalLang, LegalSection[]> = {
       id: "intro",
       title: "مقدمة",
       intro:
-        "نحن في ديما الحياة نحترم خصوصيتك. توضّح هذه السياسة البيانات التي نجمعها وكيف نستخدمها ونحميها عند استخدامك لتطبيقنا وموقعنا.",
+        "«ديما الحياة» متجر تديره شركة ديما الحياة لتجارة مواد التجميل محدودة المسؤولية، المسجّلة في العراق (Dima Alhayat)، وهي مالكة اسم «ديما الحياة» وشعاره وتطبيقه وموقعه. نحن نحترم خصوصيتك. توضّح هذه السياسة البيانات التي نجمعها وكيف نستخدمها ونحميها عند استخدامك لتطبيقنا وموقعنا.",
     },
     {
       id: "collect",
@@ -108,7 +108,7 @@ export const privacySections: Record<LegalLang, LegalSection[]> = {
       id: "intro",
       title: "Introduction",
       intro:
-        "At deema alhayat we respect your privacy. This policy explains what data we collect and how we use and protect it when you use our app and website.",
+        "Deema Alhayat is operated by Dima Alhayat (ديما الحياة), a limited liability company for trading cosmetics registered in Iraq, which owns the Deema Alhayat name, logo, app and website. \"Deema Alhayat\" and \"Dima Alhayat\" are two English spellings of the same Arabic name. We respect your privacy. This policy explains what data we collect and how we use and protect it when you use our app and website.",
     },
     {
       id: "collect",
@@ -186,7 +186,7 @@ export const termsSections: Record<LegalLang, LegalSection[]> = {
       id: "ip",
       title: "الملكية الفكرية",
       intro:
-        "العلامات والصور والمحتوى مملوكة لديما الحياة أو مورّديها ولا يجوز نسخها دون إذن.",
+        "اسم «ديما الحياة» وشعاره وهويته مملوكة لشركة ديما الحياة لتجارة مواد التجميل محدودة المسؤولية. أسماء الماركات المعروضة وصور منتجاتها مملوكة لأصحابها، ونعرضها فقط لبيع منتجاتهم الأصلية. لا يجوز نسخ المحتوى دون إذن.",
     },
     {
       id: "termination",
@@ -235,7 +235,7 @@ export const termsSections: Record<LegalLang, LegalSection[]> = {
       id: "ip",
       title: "Intellectual property",
       intro:
-        "Brands, images, and content belong to deema alhayat or suppliers and may not be copied without permission.",
+        "The Deema Alhayat name, logo and brand identity are owned by Dima Alhayat, a cosmetics trading limited liability company registered in Iraq. Third-party brand names and product images belong to their respective owners and are shown only to sell their genuine products. Content may not be copied without permission.",
     },
     {
       id: "termination",

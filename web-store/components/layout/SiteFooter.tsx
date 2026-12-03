@@ -111,7 +111,7 @@ export function SiteFooter({ settings, categories }: { settings: HomeFeed["setti
       </div>
       <div className="border-t border-hairline">
         <div className="container flex flex-col items-center justify-between gap-3 pb-[calc(env(safe-area-inset-bottom)+104px)] pt-5 text-xs text-ink-muted sm:flex-row md:pb-5">
-          <span>© {new Date().getFullYear()} ديما الحياة — جميع الحقوق محفوظة</span>
+          <span>© {new Date().getFullYear()} شركة ديما الحياة لتجارة مواد التجميل محدودة المسؤولية — جميع الحقوق محفوظة</span>
           <span className="flex gap-4">
             <Link href="/privacy" className="hover:text-ink">سياسة الخصوصية</Link>
             <Link href="/terms" className="hover:text-ink">شروط الاستخدام</Link>
