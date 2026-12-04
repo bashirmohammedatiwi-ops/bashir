@@ -14,7 +14,7 @@ import { NavProgress } from "@/components/layout/NavProgress";
 import { Toaster } from "@/components/ui/Toaster";
 import { currentWorld, getCategories, getHome, getWorlds } from "@/lib/data";
 import { themeCss } from "@/lib/theme";
-import { SITE_URL, STORE_NAME, STORE_TAGLINE } from "@/lib/config";
+import { ADVISOR_ENABLED, SITE_URL, STORE_NAME, STORE_TAGLINE } from "@/lib/config";
 
 /** قبل الرسم: الوضع المحفوظ (فاتح/ليلي) أو وضع الجهاز — بلا وميض. */
 const THEME_BOOT = `(function(){try{var t=localStorage.getItem("dh-theme")||"light";var d=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-theme",d?"dark":"light")}catch(e){}})()`;
@@ -79,7 +79,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <SiteFooter settings={feed?.settings ?? {}} categories={categories} />
           <MobileTabBar />
           <CartDrawer />
-          <AdvisorLauncher />
+          {ADVISOR_ENABLED && <AdvisorLauncher />}
           <QuickView />
           <CompareTray />
           <Toaster />

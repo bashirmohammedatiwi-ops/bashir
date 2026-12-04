@@ -6,6 +6,7 @@ import { serverTry } from "@/lib/api";
 import { currentWorld, getHome } from "@/lib/data";
 import { formatNumber, formatPrice } from "@/lib/format";
 import type { ShippingZone } from "@/lib/types";
+import { ADVISOR_ENABLED } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "المساعدة والتواصل",
@@ -48,7 +49,7 @@ export default async function HelpPage() {
       ),
     ],
     ["هل أقدر ألغي طلبي؟", "نعم، من «طلباتي» ما دام الطلب بانتظار التأكيد أو مؤكداً ولم يُجهَّز بعد. وتُعاد نقاطكِ المستخدمة تلقائياً."],
-    ["كيف أعرف اللون المناسب أو المنتج المناسب لبشرتي؟", <>اسألي <Link href="/advisor" className="font-bold text-accent-dark underline">ديما</Link> مستشارتنا الجمالية، أو جرّبي <Link href="/skin-quiz" className="font-bold text-accent-dark underline">اختبار البشرة</Link>.</>],
+    ["كيف أعرف اللون المناسب أو المنتج المناسب لبشرتي؟", ADVISOR_ENABLED ? <>اسألي <Link href="/advisor" className="font-bold text-accent-dark underline">ديما</Link> مستشارتنا الجمالية، أو جرّبي <Link href="/skin-quiz" className="font-bold text-accent-dark underline">اختبار البشرة</Link>.</> : <>جرّبي <Link href="/skin-quiz" className="font-bold text-accent-dark underline">اختبار البشرة</Link> أو تصفّحي <Link href="/skin-guide" className="font-bold text-accent-dark underline">دليل البشرة</Link>، أو راسلينا على واتساب ونساعدكِ.</>],
     ["أقدر أرسل الطلب هدية؟", "أكيد — فعّلي «هذا الطلب هدية» عند الدفع، نغلّفه ونرفق بطاقة برسالتكِ، ونقدر نخفي الأسعار من الفاتورة."],
     ["منتج أحبه نفد، شلون أعرف إذا رجع؟", "اضغطي «أعلميني عند التوفّر» في صفحة المنتج وسنرسل لكِ إشعاراً فور توفّره."],
   ];
@@ -107,9 +108,9 @@ export default async function HelpPage() {
                 <Icon name="phone" /> اتصال <span className="ms-auto text-sm" dir="ltr">{s.supportPhone}</span>
               </a>
             )}
-            <Link href="/advisor" className="flex items-center gap-3 rounded-2xl bg-accent-light p-3 font-bold text-accent-dark hover:brightness-95">
+            {ADVISOR_ENABLED && <Link href="/advisor" className="flex items-center gap-3 rounded-2xl bg-accent-light p-3 font-bold text-accent-dark hover:brightness-95">
               <Icon name="sparkle" /> اسألي ديما عن المنتجات
-            </Link>
+            </Link>}
           </div>
           {s.pickupEnabled && s.pickupAddress && (
             <div className="card p-5">

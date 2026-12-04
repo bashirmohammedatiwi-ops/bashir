@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { ADVISOR_ENABLED } from "@/lib/config";
 
 /** تطبيق ويب قابل للتثبيت (أضيفي للشاشة الرئيسية). */
 export default function manifest(): MetadataRoute.Manifest {
@@ -21,7 +22,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: "العروض", url: "/offers", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
-      { name: "اسألي ديما", url: "/advisor", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
+      ...(ADVISOR_ENABLED ? [{ name: "اسألي ديما", url: "/advisor", icons: [{ src: "/icon-192.png", sizes: "192x192" }] }] : []),
       { name: "طلباتي", url: "/account/orders", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
     ],
     related_applications: [{ platform: "play", id: "com.deemaalhayat.app", url: "https://play.google.com/store/apps/details?id=com.deemaalhayat.app" }],

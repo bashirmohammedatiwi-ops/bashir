@@ -1,9 +1,9 @@
 /* eslint-disable @next/next/no-img-element */
 import clsx from "clsx";
 import Link from "next/link";
-import { brandLabel } from "@/lib/format";
-import { brandHref, categoryHref, concernHref, productsHref, resolveLink } from "@/lib/links";
-import { mediaUrl } from "@/lib/media";
+import { brandLabel, formatPrice } from "@/lib/format";
+import { brandHref, categoryHref, concernHref, productHref, productsHref, resolveLink } from "@/lib/links";
+import { mediaUrl, productCover } from "@/lib/media";
 import type { Brand, Category, HomeSection, SectionItem } from "@/lib/types";
 import { PackageCard, RoutineCard } from "../beauty/PackageCards";
 import { ProductRow } from "../product/ProductRow";
@@ -34,7 +34,7 @@ export function HomeSections({ sections }: { sections: HomeSection[] }) {
 }
 
 /** ارتفاع تقريبي للقسم على الهاتف قبل تركيبه (يُستبدل بالارتفاع الحقيقي بعد أول عرض). */
-function estimateHeight(s: HomeSection): number {
+export function estimateHeight(s: HomeSection): number {
   switch (s.type) {
     case "PRODUCT_LIST":
     case "FLASH_SALE":
@@ -205,6 +205,46 @@ export function SectionView({ s, priority }: { s: HomeSection; priority?: boolea
     default:
       return null;
   }
+}
+
+/**
+ * «واجهة عرض» (مثل التطبيق): أول قائمة منتجات بتخطيط افتراضي في العالم — منتج بطل كبير
+ * في بطاقة تحريرية، ثم بقية المختارات في صف.
+ */
+export function SpotlightSection({ s, priority }: { s: HomeSection; priority?: boolean }) {
+  const products = (s.products ?? []).filter((p) => p.images?.length);
+  if (!products.length) return <SectionView s={s} priority={priority} />;
+  const hero = products.find((p) => p.stock > 0) ?? products[0];
+  const rest = products.filter((p) => p.id !== hero.id);
+  const title = titleOf(s) ?? "اختيارنا لكِ";
+  const brand = hero.brand?.name ? brandLabel(hero.brand.name) : null;
+  return (
+    <Wrap>
+      <SectionHeader title={title} subtitle={s.subtitle} href={viewAll(s)} />
+      <Link href={productHref(hero.slug)} className="group grid items-center gap-4 overflow-hidden rounded-[30px] bg-gradient-to-l from-accent-light via-surface to-accent-light p-4 shadow-card ring-1 ring-accent/15 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:p-8">
+        <span className="relative block aspect-square overflow-hidden rounded-[24px] bg-white">
+          <img src={productCover(hero, "large")} alt={hero.name} loading={priority ? "eager" : "lazy"} className="h-full w-full object-contain p-4 transition duration-700 group-hover:scale-105" />
+          <span className="absolute right-3 top-3 rounded-full bg-accent-dark px-3 py-1 text-xs font-extrabold text-white">الأكثر حباً</span>
+        </span>
+        <span className="min-w-0">
+          {brand && <span className="block text-sm font-bold text-accent-dark">{brand}</span>}
+          <span className="mt-1 line-clamp-3 block text-xl font-extrabold leading-snug md:text-3xl">{hero.name}</span>
+          <span className="mt-3 flex items-baseline gap-2">
+            <span className="text-2xl font-extrabold md:text-3xl">{formatPrice(hero.price)}</span>
+            {hero.originalPrice > hero.price && <span className="text-sm text-ink-muted line-through">{formatPrice(hero.originalPrice)}</span>}
+          </span>
+          <span className="btn-primary mt-5 inline-flex h-11 px-6 text-sm">
+            اكتشفي <Icon name="arrowLeft" size={16} />
+          </span>
+        </span>
+      </Link>
+      {rest.length > 0 && (
+        <div className="mt-4 md:mt-6">
+          <ProductRow products={rest} />
+        </div>
+      )}
+    </Wrap>
+  );
 }
 
 function PromoStrip({ s }: { s: HomeSection }) {

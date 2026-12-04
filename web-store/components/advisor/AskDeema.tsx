@@ -2,6 +2,7 @@
 import { ASK_LABELS, useAdvisor } from "@/lib/advisor";
 import { useUi } from "@/lib/stores/ui";
 import { DeemaOrb } from "./AdvisorChat";
+import { ADVISOR_ENABLED } from "@/lib/config";
 
 /** في صفحة المنتج: أسئلة سريعة تفتح «ديما» عن هذا المنتج بالذات. */
 export function AskDeema({ productId }: { productId: string }) {
@@ -11,6 +12,7 @@ export function AskDeema({ productId }: { productId: string }) {
     setOpen(true);
     start({ productId, ask: k });
   };
+  if (!ADVISOR_ENABLED) return null;
   return (
     <div className="rounded-3xl bg-gradient-to-l from-accent-light to-surface p-4 ring-1 ring-accent/20">
       <button onClick={() => ask()} className="flex w-full items-center gap-3 text-start">

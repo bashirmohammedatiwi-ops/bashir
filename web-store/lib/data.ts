@@ -62,3 +62,6 @@ export async function findCategory(slug: string): Promise<{ node: Category; path
 }
 
 export const getBrand = cache((slug: string) => serverTry<Brand & { collections?: { id: string; name: string; slug?: string }[]; description?: string | null }>(`/brands/${encodeURIComponent(slug)}`, { revalidate: 300 }));
+
+/** تفاصيل العالم (نطاقات الميزانية، إعداد رفوف الرئيسية) — تتغير نادراً. */
+export const getWorldDetail = cache((slug: string) => serverTry<World>(`/worlds/${encodeURIComponent(slug)}`, { revalidate: 300 }));

@@ -28,6 +28,8 @@ export type Category = {
   image?: Media | null;
   imageUrl?: string;
   parentId?: string | null;
+  /** نوع البلاطة في العالم: category | subcategory | tertiary (أي معرّف يُفلتر به). */
+  listingKind?: string | null;
   children?: Category[];
   productCount?: number;
   description?: string | null;
@@ -109,6 +111,10 @@ export type World = {
   iconUrl?: string;
   categoryCount?: number;
   categories?: Category[];
+  /** نطاقات «تسوّقي حسب ميزانيتكِ» من لوحة التحكم (د.ع). */
+  budgetTiers?: { min?: number | null; max?: number | null }[] | null;
+  /** إعداد رفوف الرئيسية الشخصية: إخفاء، وبعد أي قسم تبدأ، وكل كم قسم. */
+  homeShelves?: { hide?: string[]; startAfter?: number; every?: number } | null;
 };
 
 export type Banner = {

@@ -18,6 +18,7 @@ import { SearchBox } from "./SearchBox";
 import { BrandLogo } from "../ui/BrandLogo";
 import { HeaderBadges } from "./HeaderBadges";
 import { ThemePicker, ThemeToggle } from "./ThemeToggle";
+import { ADVISOR_ENABLED } from "@/lib/config";
 
 /** اختيار العالم: يُحفظ في كوكي ليرسمه السيرفر، والألوان تتبدل فوراً. */
 export function useSwitchWorld() {
@@ -154,7 +155,7 @@ export function SiteHeader({
               <Link href="/skin-guide" className="rounded-full px-3 py-2 text-ink-soft hover:bg-accent-light hover:text-ink">دليل البشرة</Link>
               <Link href="/packages" className="rounded-full px-3 py-2 text-ink-soft hover:bg-accent-light hover:text-ink">الباقات</Link>
               <Link href="/gifts" className="rounded-full px-3 py-2 text-ink-soft hover:bg-accent-light hover:text-ink">الهدايا 🎁</Link>
-              <Link href="/advisor" className="rounded-full bg-gradient-to-l from-accent-light to-accent-soft px-3 py-2 font-bold text-accent-dark hover:brightness-95">✨ اسألي ديما</Link>
+              {ADVISOR_ENABLED && <Link href="/advisor" className="rounded-full bg-gradient-to-l from-accent-light to-accent-soft px-3 py-2 font-bold text-accent-dark hover:brightness-95">✨ اسألي ديما</Link>}
             </div>
           </div>
           {mega && <MegaMenu categories={categories} onClose={() => setMega(false)} />}
@@ -301,7 +302,7 @@ function MobileMenu({ worlds, current, categories, onWorld }: { worlds: World[];
               ["/brands", "البراندات", "sparkle"],
               ["/skin-guide", "دليل البشرة", "spa"],
               ["/packages", "الباقات والروتين", "gift"],
-              ["/advisor", "اسألي ديما ✨", "chat"],
+              ...(ADVISOR_ENABLED ? [["/advisor", "اسألي ديما ✨", "chat"]] : []),
               ["/gifts", "دليل الهدايا", "gift"],
               ["/wishlist", "المفضلة", "heart"],
             ].map(([href, label, icon]) => (
