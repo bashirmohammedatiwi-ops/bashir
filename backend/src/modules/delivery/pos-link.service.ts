@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { AdjustmentMethod, DeliveryOption, FulfillmentStage, OrderStatus, Prisma } from "@prisma/client";
+import { barcodeLookupCandidates } from "../../common/barcode.util";
 import { PrismaService } from "../../common/prisma.service";
 import { FulfillmentService } from "../fulfillment/fulfillment.service";
 import { OrderTimelineService } from "../fulfillment/order-timeline.service";
@@ -163,7 +164,7 @@ export class PosLinkService {
     const needPreflight = o.status !== OrderStatus.CANCELLED && !o.posInvoicedAt && delivery;
     // الأجزاء مستقلة: تُقرأ معاً (الكاشير ينتظر هذا الرد بعد كل تعديل).
     const [view, shipment, pre, totals, courier] = await Promise.all([
-      this.fulfillment.view(o.id),
+      this.posView(o.id),
       this.shipments.forOrder(o.id),
       needPreflight ? this.shipments.preflight(o) : Promise.resolve(null),
       this.totals(o.id),
@@ -229,6 +230,30 @@ export class PosLinkService {
         ? { state: shipment.state, trackingNumber: shipment.trackingNumber, statusName: shipment.statusName, lastError: shipment.lastError, codAmount: shipment.codAmount }
         : null,
     };
+  }
+
+  /**
+   * أسطر الطلب بباركوداتها كما في كتالوج المحل: التطبيق قد يحفظ الباركود بصفر في أوله (EAN-13
+   * مثل 0309975122084) والمحل بدونه (UPC-12: 309975122084) أو العكس — الكاشير يطابق حرفياً
+   * فيظهر الصنف «غير موجود في كتالوج المحل». المرجع لقطة مخزون المحل (InventorySyncSnapshot).
+   */
+  private async posView(orderId: string) {
+    const view = await this.fulfillment.view(orderId);
+    const codes = [...new Set(view.lines.map((l) => l.barcode).filter((b): b is string => !!b))];
+    if (!codes.length) return view;
+    const snaps = await this.prisma.inventorySyncSnapshot.findMany({
+      where: { barcode: { in: [...new Set(codes.flatMap((c) => barcodeLookupCandidates(c)))] } },
+      select: { barcode: true },
+    });
+    const pos = new Set(snaps.map((s) => s.barcode));
+    const fix = new Map<string, string>();
+    for (const c of codes) {
+      if (pos.has(c)) continue;
+      const hit = barcodeLookupCandidates(c).find((k) => pos.has(k));
+      if (hit) fix.set(c, hit);
+    }
+    if (!fix.size) return view;
+    return { ...view, lines: view.lines.map((l) => (l.barcode && fix.has(l.barcode) ? { ...l, barcode: fix.get(l.barcode)! } : l)) };
   }
 
   private async courierInfo(o: { courierTypeId: number | null; courierNote: string | null; courierPhone2: string | null; parcelCount: number | null }) {
@@ -487,7 +512,7 @@ export class PosLinkService {
   /** كل ما يُطبع: إيصال المحل، فاتورة العميل (بلا أسعار للهدية)، وملصق الشحن. لا يُنشئ شيئاً. */
   async printData(codeOrId: string) {
     const o = await this.findOrder(codeOrId);
-    const view = await this.fulfillment.view(o.id);
+    const view = await this.posView(o.id);
     const sh = await this.prisma.shipment.findFirst({ where: { orderId: o.id }, orderBy: { createdAt: "desc" } });
     const s = (await this.settings.getAll()) as Record<string, unknown>;
     return {
