@@ -453,9 +453,23 @@ export class InventorySyncService {
   }
 
   private async zeroCatalogStockForRemovedBarcodes(barcodes: string[]) {
-    const codes = [
-      ...new Set(barcodes.flatMap((barcode) => barcodeLookupCandidates(barcode)).filter(Boolean)),
-    ];
+    // باركود فيه حروف («L304»، «S60018960») لا يُختصر لأرقامه: «60018960» باركود منتج آخر حيّ.
+    const candidates = (barcode: string) => {
+      const normalized = normalizeBarcode(barcode);
+      return /^\d+$/.test(normalized) ? barcodeLookupCandidates(normalized) : [normalized, normalized.toUpperCase()];
+    };
+    const wanted = [...new Set(barcodes.flatMap(candidates).filter(Boolean))];
+    if (!wanted.length) return { products: 0, shades: 0 };
+    // ما زال في الكاشير (بشكل آخر للباركود نفسه)؟ لا يُصفَّر.
+    const live = new Set(
+      (
+        await this.prisma.inventorySyncSnapshot.findMany({
+          where: { barcode: { in: [...new Set(wanted.flatMap((c) => barcodeLookupCandidates(c)))] } },
+          select: { barcode: true },
+        })
+      ).flatMap((s) => barcodeLookupCandidates(s.barcode)),
+    );
+    const codes = wanted.filter((c) => !live.has(c));
     if (!codes.length) return { products: 0, shades: 0 };
 
     // منتجات «العدد المحلي» لا يُصفَّر عددها لأن الكاشير لم يعد يعرف باركودها.
