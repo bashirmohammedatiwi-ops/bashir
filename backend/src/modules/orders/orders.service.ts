@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { DeliveryOption, DiscountType, FulfillmentStage, OrderStatus, PaymentMethod, PaymentStatus, Prisma } from "@prisma/client";
+import { isAppOnlyCoupon } from "../cms/coupons.service";
 import { randomBytes } from "crypto";
 import { PrismaService } from "../../common/prisma.service";
 import { LowStockPolicy } from "../../common/low-stock.policy";
@@ -438,6 +439,10 @@ export class OrdersService {
         where: { code: { equals: dto.couponCode.trim(), mode: "insensitive" } },
       });
       if (!coupon || !coupon.isActive) throw new BadRequestException("Invalid coupon");
+      // كوبون التطبيق فقط: التطبيق يرسل clientRef يبدأ بـ «app-»، والموقع لا يرسله.
+      if (isAppOnlyCoupon(coupon.code) && !dto.clientRef?.trim().startsWith("app-")) {
+        throw new BadRequestException("هذا الكود للتطبيق فقط — اطلبي من تطبيق ديما الحياة");
+      }
       // المدة والعدد المسموح: كوبون منتهٍ أو مستنفد لا يُقبل عند إنشاء الطلب.
       const now = new Date();
       if ((coupon.startsAt && coupon.startsAt > now) || (coupon.endsAt && coupon.endsAt <= now)) {

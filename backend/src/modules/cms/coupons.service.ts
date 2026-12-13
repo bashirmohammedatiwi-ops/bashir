@@ -26,6 +26,16 @@ export function publicCoupon(c: Coupon) {
   };
 }
 
+/** كوبون للتطبيق فقط: كوده يبدأ بـ APP (مثل APP15). لا يظهر في الموقع ولا يُقبل منه. */
+export function isAppOnlyCoupon(code: string | null | undefined) {
+  return /^APP/i.test((code ?? "").trim());
+}
+
+/** الطلب من متصفح (الموقع)؟ المتصفح يرسل Sec-Fetch-* أو Origin، وتطبيق الجوال لا يرسلهما. */
+export function fromBrowser(headers: Record<string, unknown>) {
+  return !!(headers["sec-fetch-site"] || headers["sec-fetch-mode"] || headers.origin);
+}
+
 /** صالح الآن؟ مفعّل، ضمن المدة، ولم يُستنفد. */
 export function isCouponLive(c: Coupon, now = new Date()) {
   if (!c.isActive) return false;
@@ -63,14 +73,14 @@ export class CouponsService {
   }
 
   /** كوبونات الصفحة الرئيسية للتطبيق: الظاهرة والصالحة الآن، لعالم معيّن أو للكل. */
-  async featured(world?: string, userId?: string) {
+  async featured(world?: string, userId?: string, browser = false) {
     const now = new Date();
     const rows = await this.prisma.coupon.findMany({
       where: { showOnHome: true, isActive: true },
       orderBy: [{ homePosition: "asc" }, { createdAt: "desc" }],
       take: 20,
     });
-    let list = rows.filter((c) => isCouponLive(c, now) && (!world || !c.worldSlugs.length || c.worldSlugs.includes(world)));
+    let list = rows.filter((c) => isCouponLive(c, now) && !(browser && isAppOnlyCoupon(c.code)) && (!world || !c.worldSlugs.length || c.worldSlugs.includes(world)));
     // الزبونة استنفدت حصتها من كوبون؟ لا نعرضه لها.
     if (userId && list.some((c) => c.perUserLimit != null || c.type === DiscountType.FIRST_ORDER)) {
       const used = await this.usageByUser(userId, list.map((c) => c.id));
@@ -83,9 +93,9 @@ export class CouponsService {
   }
 
   /** التحقق من كود (أي حالة أحرف) — الشكل العام أو null. */
-  async validate(code: string, userId?: string) {
+  async validate(code: string, userId?: string, browser = false) {
     const c = await this.findByCode(code);
-    if (!c || !isCouponLive(c)) return null;
+    if (!c || !isCouponLive(c) || (browser && isAppOnlyCoupon(c.code))) return null;
     if (userId) {
       const reason = await this.userBlockReason(c, userId);
       if (reason) return null;
@@ -94,9 +104,10 @@ export class CouponsService {
   }
 
   /** مثل validate لكن يشرح سبب الرفض (للتطبيق الجديد). */
-  async check(code: string, userId?: string) {
+  async check(code: string, userId?: string, browser = false) {
     const c = await this.findByCode(code);
     if (!c || !c.isActive) return { ok: false, reason: "الكود غير صحيح" };
+    if (browser && isAppOnlyCoupon(c.code)) return { ok: false, reason: "هذا الكود للتطبيق فقط — اطلبي من تطبيق ديما الحياة" };
     const now = new Date();
     if (c.startsAt && c.startsAt > now) return { ok: false, reason: "الكود لم يبدأ بعد" };
     if (c.endsAt && c.endsAt <= now) return { ok: false, reason: "انتهت صلاحية الكود" };

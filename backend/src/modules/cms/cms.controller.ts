@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
@@ -18,7 +19,7 @@ import { Roles } from "../../common/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import { BannersService } from "./banners.service";
-import { CouponsService } from "./coupons.service";
+import { CouponsService, fromBrowser } from "./coupons.service";
 import { HomeBlocksService } from "./home-blocks.service";
 import { PackagesService } from "./packages.service";
 import { ShowcaseService } from "./showcase.service";
@@ -136,20 +137,20 @@ export class CmsController {
   }
 
   @Public() @UseGuards(OptionalJwtGuard) @Get("coupons/validate/:code")
-  validate(@Param("code") code: string, @CurrentUser() user?: { id: string }) {
-    return this.coupons.validate(code, user?.id);
+  validate(@Param("code") code: string, @Req() req: { headers: Record<string, unknown> }, @CurrentUser() user?: { id: string }) {
+    return this.coupons.validate(code, user?.id, fromBrowser(req.headers));
   }
 
   /** مثل validate مع سبب الرفض («انتهت صلاحية الكود»، «لأول طلب فقط»…). */
   @Public() @UseGuards(OptionalJwtGuard) @Get("coupons/check/:code")
-  checkCoupon(@Param("code") code: string, @CurrentUser() user?: { id: string }) {
-    return this.coupons.check(code, user?.id);
+  checkCoupon(@Param("code") code: string, @Req() req: { headers: Record<string, unknown> }, @CurrentUser() user?: { id: string }) {
+    return this.coupons.check(code, user?.id, fromBrowser(req.headers));
   }
 
   /** كوبونات الصفحة الرئيسية للتطبيق (الظاهرة والصالحة الآن). */
   @Public() @UseGuards(OptionalJwtGuard) @Get("coupons/featured")
-  featuredCoupons(@Query("world") world?: string, @CurrentUser() user?: { id: string }) {
-    return this.coupons.featured(world || undefined, user?.id);
+  featuredCoupons(@Query("world") world: string | undefined, @Req() req: { headers: Record<string, unknown> }, @CurrentUser() user?: { id: string }) {
+    return this.coupons.featured(world || undefined, user?.id, fromBrowser(req.headers));
   }
 
   @ApiBearerAuth() @UseGuards(JwtAuthGuard, RolesGuard) @Roles(Role.SUPER_ADMIN, Role.ADMIN)
