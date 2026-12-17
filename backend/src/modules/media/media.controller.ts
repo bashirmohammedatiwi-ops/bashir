@@ -94,6 +94,41 @@ export class MediaController {
     return this.media.uploadFromUrl(body.url.trim(), body.purpose, body.alt);
   }
 
+  /**
+   * Files attached by a ChatGPT custom GPT (Actions `openaiFileIdRefs`):
+   * downloads each ref's temporary download_link and stores it as media.
+   */
+  @Post("upload-openai-files")
+  async uploadOpenAiFiles(
+    @Body()
+    body: {
+      openaiFileIdRefs?: Array<
+        | string
+        | { name?: string; id?: string; mime_type?: string; download_link?: string }
+      >;
+      purpose?: MediaPurpose;
+      alt?: string;
+    },
+  ) {
+    const refs = Array.isArray(body?.openaiFileIdRefs) ? body.openaiFileIdRefs : [];
+    if (refs.length === 0) {
+      throw new BadRequestException("openaiFileIdRefs is required (attach the image to the action call)");
+    }
+    if (refs.length > 10) throw new BadRequestException("max 10 files per call");
+    const out: unknown[] = [];
+    for (const ref of refs) {
+      const r = typeof ref === "string" ? { download_link: ref } : ref ?? {};
+      if (!r.download_link) throw new BadRequestException("file ref has no download_link");
+      out.push(
+        await this.media.uploadFromUrl(r.download_link, body.purpose, body.alt, {
+          filename: r.name,
+          mime: r.mime_type,
+        }),
+      );
+    }
+    return out;
+  }
+
   @Delete(":id")
   remove(@Param("id") id: string) {
     return this.media.remove(id);

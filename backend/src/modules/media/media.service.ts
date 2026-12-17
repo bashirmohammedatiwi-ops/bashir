@@ -294,7 +294,12 @@ export class MediaService {
   }
 
   /** Fetch a remote catalog image, then store with the same compression pipeline as multipart upload. */
-  async uploadFromUrl(url: string, purpose?: MediaPurpose, alt?: string) {
+  async uploadFromUrl(
+    url: string,
+    purpose?: MediaPurpose,
+    alt?: string,
+    hint?: { filename?: string; mime?: string },
+  ) {
     const safeUrl = assertSafeRemoteUrl(url);
     const timeoutMs = Number(process.env.MEDIA_FETCH_TIMEOUT_MS ?? 90_000);
     const maxBytes = Number(process.env.MEDIA_MAX_FILE_SIZE_MB ?? 15) * 1024 * 1024;
@@ -315,7 +320,11 @@ export class MediaService {
         throw new BadRequestException(`تعذّر تحميل الصورة (${res.status})`);
       }
 
-      const contentType = (res.headers.get("content-type") || "image/jpeg").split(";")[0].trim();
+      let contentType = (res.headers.get("content-type") || "image/jpeg").split(";")[0].trim();
+      // OpenAI file download links are often served as application/octet-stream.
+      if (!contentType.startsWith("image/") && hint?.mime?.startsWith("image/")) {
+        contentType = hint.mime;
+      }
       if (!contentType.startsWith("image/")) {
         throw new BadRequestException("الرابط لا يشير إلى صورة صالحة");
       }
@@ -340,7 +349,7 @@ export class MediaService {
 
       return this.upload({
         buffer: Buffer.from(arrayBuffer),
-        filename: `catalog-import-${Date.now()}.${ext}`,
+        filename: hint?.filename || `catalog-import-${Date.now()}.${ext}`,
         mime: contentType,
         purpose: purpose ?? MediaPurpose.PRODUCT,
         alt,
